@@ -392,12 +392,15 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
     return publish(op, tokenFor(next, state.household))
   }
 
-  /** Signed on the membership as this device sees it; signed again on what a pull brings if that moved on. */
+  /**
+   * Signed on the membership as this device sees it; signed again on what a pull
+   * brings if that moved on, or if another admin's removal moved the token.
+   */
   const deleteHousehold = () =>
     serial<Result<void, AdminError>>(async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const gone = await deleteOnce()
-        if (isOk(gone) || gone.error !== 'epoch') return gone
+        if (isOk(gone) || (gone.error !== 'epoch' && gone.error !== 'forbidden')) return gone
         const pulled = await pull()
         if (isErr(pulled)) return pulled
       }

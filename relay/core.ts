@@ -79,6 +79,8 @@ const BOARD = /^[\w-]{8,128}$/
  * not been deployed then).
  */
 const MEMBERS = 'members'
+/** The token hash a board was deleted with, so a delete whose reply was lost can be sent again. */
+const DELETED = 'deleted'
 
 const key = (seq: number): string => `r:${String(seq).padStart(10, '0')}`
 const hash = (token: string): string => bytesToHex(sha256(utf8ToBytes(token)))
@@ -165,6 +167,8 @@ export const appendRecord = async (
   if (recent.length >= MAX_MEMBERSHIP_PER_MINUTE) return fail('busy')
   const members = await kv.get<Membership>(MEMBERS)
   const op = opFromHex(payload)
+  // A removal moves the token in the same step (`rotateBoard`), or the two epochs would part.
+  if (op?.body.kind === 'remove') return fail('bad_request')
   // Refused ones are kept but not applied, exactly as on every device, so the relay agrees with them.
   const next = members && op ? applyOp(members, op) : undefined
   await kv.put({
@@ -262,17 +266,21 @@ export const pullRecords = async (
 /**
  * The whole board, gone, for an admin deleting the Household. The current token
  * (an old one belongs to someone already cut off), and an admin's signature on
- * the membership as it stands (`checkDeletion`).
+ * the membership as it stands (`checkDeletion`). Sent again with the same
+ * token, it answers done: only the token's hash is kept.
  */
 export const deleteBoard = async (
   kv: Kv,
   token: unknown,
   proof: unknown,
 ): Promise<Record<string, never>> => {
+  const tokenHash = isToken(token) ? hash(token) : undefined
+  if (tokenHash && !(await kv.get('meta')) && (await kv.get(DELETED)) === tokenHash) return {}
   await current(kv, token)
   const allowed = checkDeletion(await kv.get<Membership>(MEMBERS), proof)
   if (allowed.kind === 'err') return fail(allowed.error)
   await kv.deleteAll()
+  await kv.put({ [DELETED]: tokenHash })
   return {}
 }
 

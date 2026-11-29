@@ -53,7 +53,8 @@ decrypt, and merge. The relay never holds a key.
   Member holds the token, so the token alone is not enough for the two acts that
   take the board from the others: `rotate` takes only a valid admin-signed
   `remove`, and `delete` only an admin's signature over the Household and the
-  current membership head (`checkDeletion`). A board whose genesis does not match
+  current membership head (`checkDeletion`). A `remove` sent as a plain append is
+  refused, so the membership epoch and the token always move together. A board whose genesis does not match
   its name has no membership there, so neither can happen on it.
 - **An invite is a seat.** An admin creates a Member's keys, adds them to the
   log, and hands over the secret in a link. Nobody needs to be online to join,
@@ -110,11 +111,14 @@ its storage faked (`relay/memory.ts`).
 An admin can delete the Household from Settings. The relay drops the whole
 board (`delete`: the current token and an admin's signature on the membership
 as it stands; one signed on older membership is refused as `epoch`, and the
-device pulls and signs again). Then the device blanks its snapshot, epoch keys
+device pulls and signs again; so does one sent with a token another admin's
+removal has just replaced). The relay keeps only the hash of the token it was
+deleted with, and answers the same delete again as done, so a device whose reply
+was lost, or whose local cleanup failed, finishes on the next try. Then the device blanks its snapshot, epoch keys
 and seat, and saves nothing after. Another Member's next pull is refused, their
 device goes `lockedOut`, and it shows no Household. What they had synced stays
 on their device, as with a removal. If the relay cannot be reached nothing is
-deleted, here or there.
+deleted on the device.
 
 ## What a removed Member keeps
 

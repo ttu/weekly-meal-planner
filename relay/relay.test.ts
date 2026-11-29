@@ -192,6 +192,12 @@ describe('relay', () => {
       refused(await rotate(STRANGER), 'forbidden')
     })
 
+    it('takes a removal only with the move to a new token, never as a plain append', async () => {
+      await create()
+      await append(TOKEN, 1, 'membership', h.add())
+      refused(await append(TOKEN, 1, 'membership', h.remove()), 'bad_request')
+    })
+
     it('refuses a new token equal to the old one, which would cut nobody off', async () => {
       await create()
       await append(TOKEN, 1, 'membership', h.add())
@@ -276,6 +282,13 @@ describe('relay', () => {
       refused(await remove({}), 'forbidden')
       refused(await remove({ ...h.deletion(), signature: '0'.repeat(128) }), 'forbidden')
       expect(await pull()).toHaveLength(2)
+    })
+
+    it('answers a repeated delete as done, so a device whose reply was lost can finish', async () => {
+      await create()
+      expect((await remove()).status).toBe(200)
+      expect((await remove()).status).toBe(200)
+      refused(await remove(h.deletion(), STRANGER), 'forbidden')
     })
 
     it('refuses a signature made on older membership, so the admin signs again', async () => {
