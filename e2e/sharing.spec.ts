@@ -44,3 +44,28 @@ test('two Members share a board through the relay until one is removed', async (
   await aino.context.close()
   await sanni.context.close()
 })
+
+test('an admin deletes the Household from the relay, their device and everyone else’s view', async ({
+  browser,
+}) => {
+  const aino = await newDevice(browser)
+  const sanni = await newDevice(browser)
+  await startBoard(aino.page, 'Koivisto', 'Aino')
+  await joinWith(sanni.page, await inviteLink(aino.page), 'Sanni')
+  await expect(sanni.page.getByText('Koivisto').first()).toBeVisible()
+
+  await openSettings(aino.page)
+  await aino.page.getByTestId('settings-delete').click()
+  await aino.page.getByTestId('confirm-yes').click()
+  await expect(aino.page.getByTestId('start-board-name')).toBeVisible()
+  // Gone from this device: a reload does not bring it back.
+  await aino.page.reload()
+  await expect(aino.page.getByTestId('start-board-name')).toBeVisible()
+
+  await sanni.page.reload()
+  await expect(sanni.page.getByTestId('no-household-screen')).toBeVisible()
+  await expect(boardScreen(sanni.page)).toBeHidden()
+
+  await aino.context.close()
+  await sanni.context.close()
+})

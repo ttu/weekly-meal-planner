@@ -12,7 +12,9 @@ summary for someone writing code.
   There is no sign-in, no password and no email.
 - **Access is the signed membership list**, checked by every client. Admins sign
   operations (`add`, `setRole`, `remove`); there may be several admins and the
-  role is transferable. A Household always keeps one admin.
+  role is transferable. A Household always keeps one admin. The relay applies
+  the same list, so moving the token (a removal) and deleting the board need an
+  admin's signature there too, not just the token every Member holds.
 - **An invite is a seat.** An admin makes the new Member's keys and puts them in
   the link, after a `#` so it is never sent to a server. Whoever holds the link is
   that Member until an admin removes them. No admin has to be online to join, and
@@ -36,6 +38,9 @@ are public-key signatures, not names).
   read only up to the record that ended its epoch.
 - **A removed Member keeps what they had already synced.** Rotation protects only
   what is written afterwards. The product says so where it removes someone.
+- **An admin can delete the Household.** The relay checks the admin's
+  signature, then drops the board; the admin's device drops its copy and keys.
+  Other Members keep what they had synced.
 - **A recovery link is your own seat as a link** (Settings). Opened or pasted on
   the join screen of a new device, it carries on as the same Member, name and
   colour kept. It is the same secret as an invite and handled the same way: the

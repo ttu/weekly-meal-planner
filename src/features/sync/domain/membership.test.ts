@@ -3,6 +3,10 @@ import { fakeRandom } from './fake-random'
 import { memberKeyOf, newIdentity, type Identity } from './identity'
 import {
   applyOp,
+  checkDeletion,
+  opFromHex,
+  opToHex,
+  signDeletion,
   householdIdFor,
   parseSignedOp,
   signOp,
@@ -362,5 +366,46 @@ describe('parseSignedOp on untrusted input', () => {
     const real = add(s, alice, bob)
     const bad = { ...real, body: { ...real.body, member: { ...pub(bob), role: 'owner' } } }
     expect(isErr(parseSignedOp(bad))).toBe(true)
+  })
+})
+
+describe('opFromHex', () => {
+  it('round-trips an op as the relay carries it, and is undefined for anything else', () => {
+    const op = genesis()
+    expect(opFromHex(opToHex(op))).toEqual(op)
+    expect(opFromHex('zz')).toBeUndefined()
+    expect(opFromHex(bytesToHex(new TextEncoder().encode('{"no":1}')))).toBeUndefined()
+  })
+})
+
+describe('a signed deletion', () => {
+  const withBob = () => must(applyOp(board(), add(board(), alice, bob)))
+
+  it('is accepted from an admin, against the membership it was signed on', () => {
+    const s = withBob()
+    expect(isOk(checkDeletion(s, signDeletion(s, alice)))).toBe(true)
+  })
+
+  it('is refused from a plain Member, or from someone outside the Household', () => {
+    const s = withBob()
+    expect(errorOf(checkDeletion(s, signDeletion(s, bob)))).toBe('forbidden')
+    expect(errorOf(checkDeletion(s, signDeletion(s, mallory)))).toBe('forbidden')
+  })
+
+  it('is refused once membership has moved on, so an admin demoted since cannot use an old one', () => {
+    const before = withBob()
+    const proof = signDeletion(before, alice)
+    const after = must(applyOp(before, add(before, alice, carol)))
+    expect(errorOf(checkDeletion(after, proof))).toBe('epoch')
+  })
+
+  it('is refused when forged, or for another Household', () => {
+    const s = withBob()
+    const proof = signDeletion(s, alice)
+    expect(errorOf(checkDeletion(s, { ...proof, signer: memberKeyOf(bob) }))).toBe('forbidden')
+    expect(errorOf(checkDeletion({ ...s, household: 'other' }, proof))).toBe('forbidden')
+    expect(errorOf(checkDeletion(s, { head: s.head }))).toBe('forbidden')
+    expect(errorOf(checkDeletion(s, 'nonsense'))).toBe('forbidden')
+    expect(errorOf(checkDeletion(undefined, proof))).toBe('forbidden')
   })
 })

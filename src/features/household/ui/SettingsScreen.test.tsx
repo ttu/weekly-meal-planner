@@ -54,6 +54,7 @@ const show = async (over: Partial<Parameters<typeof SettingsScreen>[0]> = {}) =>
       onMove={jest.fn()}
       onBack={jest.fn()}
       onSaveRecoveryLink={jest.fn()}
+      onDeleteHousehold={jest.fn()}
       {...over}
     />,
   )
@@ -198,5 +199,34 @@ describe('SettingsScreen', () => {
     await fireEvent.press(view.getByTestId('settings-language-fi'))
 
     expect(onChangeLocale).toHaveBeenCalledWith('fi')
+  })
+
+  describe('deleting the Household', () => {
+    it('asks first, and deletes only once it is confirmed', async () => {
+      const onDeleteHousehold = jest.fn()
+      const view = await show({ onDeleteHousehold })
+      await fireEvent.press(view.getByTestId('settings-delete'))
+      expect(onDeleteHousehold).not.toHaveBeenCalled()
+      await fireEvent.press(view.getByTestId('confirm-yes'))
+      expect(onDeleteHousehold).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing when cancelled', async () => {
+      const onDeleteHousehold = jest.fn()
+      const view = await show({ onDeleteHousehold })
+      await fireEvent.press(view.getByTestId('settings-delete'))
+      await fireEvent.press(view.getByTestId('confirm-no'))
+      expect(onDeleteHousehold).not.toHaveBeenCalled()
+    })
+
+    it('is not offered to a plain Member', async () => {
+      const view = await show({ isAdmin: false })
+      expect(view.queryByTestId('settings-delete')).toBeNull()
+    })
+
+    it('says so when the delete did not go through', async () => {
+      const view = await show({ error: 'delete-failed' })
+      expect(view.getByText(/could not delete/i)).toBeTruthy()
+    })
   })
 })

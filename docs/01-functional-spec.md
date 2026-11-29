@@ -25,20 +25,20 @@ have.
 
 ## Decisions
 
-| Area             | Decision                                                          |
-| ---------------- | ----------------------------------------------------------------- |
-| Sharing          | Invite link per Member; no accounts; any admin can remove anyone  |
-| Platform         | Expo (React Native), iOS/Android, web target via react-native-web |
-| Backend          | None of ours holding data: local-first, E2E-encrypted, a relay    |
-| Leftovers        | Cook once, plus explicit leftover cards linked to the cook event  |
-| Pantry           | Staples flag with a "running low" check, no quantity inventory    |
-| Meal source      | Household library plus a curated public catalogue                 |
-| Catalogue link   | Adding from the catalogue copies into the household library       |
-| Day structure    | Slots configurable per household                                  |
-| Shopping list    | Computed in the app as pure TypeScript functions                  |
-| Agent handoff    | Copy-as-prompt and OS share in v1; App Intents next               |
-| Visual direction | Warm paper ground, ink type, one earth accent (see canvas)        |
-| Languages        | Finnish and English from the first commit, catalogue in both      |
+| Area             | Decision                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Sharing          | Invite link per Member; no accounts; any admin can remove anyone, or delete the Household for everyone |
+| Platform         | Expo (React Native), iOS/Android, web target via react-native-web                                      |
+| Backend          | None of ours holding data: local-first, E2E-encrypted, a relay                                         |
+| Leftovers        | Cook once, plus explicit leftover cards linked to the cook event                                       |
+| Pantry           | Staples flag with a "running low" check, no quantity inventory                                         |
+| Meal source      | Household library plus a curated public catalogue                                                      |
+| Catalogue link   | Adding from the catalogue copies into the household library                                            |
+| Day structure    | Slots configurable per household                                                                       |
+| Shopping list    | Computed in the app as pure TypeScript functions                                                       |
+| Agent handoff    | Copy-as-prompt and OS share in v1; App Intents next                                                    |
+| Visual direction | Warm paper ground, ink type, one earth accent (see canvas)                                             |
+| Languages        | Finnish and English from the first commit, catalogue in both                                           |
 
 ### Backend cost position
 

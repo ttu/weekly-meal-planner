@@ -12,6 +12,7 @@ import { LOCALES, type Locale } from '@/shared/i18n'
 import type { SchemeChoice } from '@/shared/theme/scheme'
 import { BackLink } from '@/shared/ui/BackLink'
 import { Notice } from '@/shared/ui/Notice'
+import { ConfirmSheet } from '@/shared/ui/ConfirmSheet'
 import { useTranslation } from '@/shared/i18n'
 import { MAX_SLOTS, SLOT_PRESETS, slotName, type SlotEditError } from '../domain/slot-edit'
 import type { BoardMember } from '../application/board-data'
@@ -25,8 +26,14 @@ import { KeyboardAvoiding } from '@/shared/ui/KeyboardAvoiding'
  *  otherwise; "match device" last, for the people who want to be asked once. */
 const APPEARANCES: readonly SchemeChoice[] = ['light', 'dark', 'system']
 
-const errorKey = (error: SlotEditError | 'write-failed'): string =>
-  `settings.error.${error === 'write-failed' ? 'writeFailed' : error}`
+export type SettingsError = SlotEditError | 'write-failed' | 'delete-failed'
+
+const OWN_ERRORS: Partial<Record<SettingsError, string>> = {
+  'write-failed': 'writeFailed',
+  'delete-failed': 'deleteFailed',
+}
+
+const errorKey = (error: SettingsError): string => `settings.error.${OWN_ERRORS[error] ?? error}`
 
 type Props = {
   readonly members: readonly BoardMember[]
@@ -43,7 +50,7 @@ type Props = {
   readonly onChangeSize: (size: HouseholdSize) => void
   readonly slots: readonly Slot[]
   readonly isPending: boolean
-  readonly error?: SlotEditError | 'write-failed' | undefined
+  readonly error?: SettingsError | undefined
   readonly onAddPreset: (preset: Slot) => void
   readonly onAddNamed: (label: string) => void
   readonly onRemove: (key: SlotKey) => void
@@ -52,6 +59,8 @@ type Props = {
   /** Copy (web) or share (phone) this device's own seat, to take on a new device. */
   readonly onSaveRecoveryLink: () => void
   readonly recoveryCopied?: boolean | undefined
+  /** An admin deletes the Household for everyone: from the relay and from this device. */
+  readonly onDeleteHousehold: () => void
 }
 
 const sheets = themed((tokens) =>
@@ -91,6 +100,7 @@ const sheets = themed((tokens) =>
     members: { marginTop: tokens.space.xl },
     scheme: { marginTop: tokens.space.md },
     board: { marginTop: tokens.space.xl },
+    deleteButton: { alignSelf: 'flex-start', justifyContent: 'center' },
   }),
 )
 
@@ -122,12 +132,14 @@ export const SettingsScreen = ({
   onBack,
   onSaveRecoveryLink,
   recoveryCopied = false,
+  onDeleteHousehold,
 }: Props): React.JSX.Element => {
   const styles = useThemed(sheets)
   const formStyles = useFormStyles()
   const { t } = useTranslation()
   const insets = useSafeAreaInsets()
   const [named, setNamed] = useState('')
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const { choice, setChoice } = useSchemeChoice()
 
   const unused = SLOT_PRESETS.filter((preset) => !slots.some((slot) => slot.key === preset.key))
@@ -331,7 +343,43 @@ export const SettingsScreen = ({
             {recoveryCopied ? t('settings.recoveryCopied') : t('settings.recoverySave')}
           </Text>
         </Pressable>
+
+        {isAdmin && (
+          <>
+            <Text style={[formStyles.label, { marginTop: tokens.space.xl }]}>
+              {t('settings.delete')}
+            </Text>
+            <Text style={styles.hint}>{t('settings.deleteBody')}</Text>
+            <Pressable
+              style={[formStyles.chip, styles.preset, styles.deleteButton]}
+              disabled={isPending}
+              onPress={() => {
+                setConfirmingDelete(true)
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('settings.deleteAction')}
+              testID="settings-delete"
+            >
+              <Text style={styles.removeText}>{t('settings.deleteAction')}</Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
+
+      <ConfirmSheet
+        visible={confirmingDelete}
+        message={t('settings.deleteTitle')}
+        detail={t('settings.deleteDetail')}
+        confirmLabel={t('settings.deleteAction')}
+        cancelLabel={t('settings.cancel')}
+        onConfirm={() => {
+          setConfirmingDelete(false)
+          onDeleteHousehold()
+        }}
+        onCancel={() => {
+          setConfirmingDelete(false)
+        }}
+      />
 
       {error !== undefined && <Notice message={t(errorKey(error))} testID="settings-error" />}
     </KeyboardAvoiding>

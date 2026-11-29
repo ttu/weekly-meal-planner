@@ -1,6 +1,6 @@
 import { fakeRandom } from '../domain/fake-random'
 import { memberKeyOf, newIdentity } from '../domain/identity'
-import { forgetBoard, loadIdentity, recallBoard, rememberBoard } from './device'
+import { eraseBoard, forgetBoard, loadIdentity, recallBoard, rememberBoard } from './device'
 import type { KeyValue } from './engine'
 
 const memoryKv = (initial: Record<string, string> = {}): KeyValue => {
@@ -39,5 +39,12 @@ describe('device', () => {
     expect(recalled && memberKeyOf(recalled.identity)).toBe(memberKeyOf(seat))
     await forgetBoard(deps)
     expect(await recallBoard(deps)).toBeUndefined()
+  })
+  it('erases the seat with the board, so its keys are not left on the device', async () => {
+    const deps = { storage: memoryKv(), vault: memoryKv() }
+    await rememberBoard(deps, 'board-1', newIdentity(fakeRandom('seat')))
+    await eraseBoard(deps)
+    expect(await recallBoard(deps)).toBeUndefined()
+    expect(await deps.vault.get('sync/current-seat')).toBe('')
   })
 })

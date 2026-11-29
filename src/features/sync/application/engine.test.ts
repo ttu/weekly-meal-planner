@@ -258,6 +258,50 @@ describe('sync engine', () => {
     })
   })
 
+  describe('deleting the Household', () => {
+    it('empties the relay and this device, and shuts the other Members out', async () => {
+      const { engine: alice, dev, me } = await start('alice')
+      const { engine: bob } = await joinAs('bob', must(await alice.invite('member')))
+      await alice.write('meal:soup', 'title', 'Soup')
+      must(await alice.sync())
+      must(await alice.deleteHousehold())
+      expect(await server.boards.get(alice.household)?.get('meta')).toBeUndefined()
+      expect(await openHousehold(dev, me, alice.household)).toBeUndefined()
+      expect(await dev.vault.get(`sync/${alice.household}/keys`)).toBeFalsy()
+      expect(errorOf(await bob.sync())).toBe('forbidden')
+      expect(bob.view().status).toBe('lockedOut')
+    })
+
+    it('saves nothing written after it, so the board does not come back', async () => {
+      const { engine: alice, dev, me } = await start('alice')
+      must(await alice.deleteHousehold())
+      await alice.write('meal:late', 'title', 'Late')
+      expect(await openHousehold(dev, me, alice.household)).toBeUndefined()
+    })
+
+    it('signs again when another admin changed membership since this device last looked', async () => {
+      const { engine: alice } = await start('alice')
+      const { engine: bob } = await joinAs('bob', must(await alice.invite('admin')))
+      must(await bob.invite('member'))
+      must(await alice.deleteHousehold())
+      expect(errorOf(await bob.sync())).toBe('forbidden')
+    })
+
+    it('refuses a plain Member, and leaves the board as it was', async () => {
+      const { engine: alice } = await start('alice')
+      const { engine: bob } = await joinAs('bob', must(await alice.invite('member')))
+      expect(errorOf(await bob.deleteHousehold())).toBe('notAdmin')
+      must(await alice.sync())
+    })
+
+    it('keeps everything on this device when the relay cannot be reached', async () => {
+      const { engine: alice, dev, me } = await start('alice')
+      online = false
+      expect(errorOf(await alice.deleteHousehold())).toBe('offline')
+      expect(await openHousehold(dev, me, alice.household)).toBeDefined()
+    })
+  })
+
   describe('admins', () => {
     it('lets a promoted Member invite others, and hand the role over', async () => {
       const { engine: alice } = await start('alice')

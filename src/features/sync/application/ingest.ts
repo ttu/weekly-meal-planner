@@ -4,7 +4,7 @@ import { decrypt, openKey, type EpochKey } from '../domain/crypto'
 import { decodeEvent } from '../domain/event-codec'
 import { isPlausibleHlc, receiveHlc } from '../domain/hlc'
 import { memberKeyOf, type Identity } from '../domain/identity'
-import { applyOp, opId, parseSignedOp, type OpBody, type SignedOp } from '../domain/membership'
+import { applyOp, opFromHex, opId, type OpBody } from '../domain/membership'
 import type { RelayRecord } from '../domain/relay'
 import { applyEvents } from '../domain/store'
 import type { EngineState } from './state'
@@ -52,28 +52,13 @@ const takeKeys = (state: EngineState, me: Identity, body: OpBody): EngineState =
 }
 
 const ingestMembership = (state: EngineState, record: RelayRecord, me: Identity): Ingested => {
-  const bytes = unhex(record.payload)
-  const parsed = bytes && safeJson(bytes)
-  const op: SignedOp | undefined = parsed ? signedOf(parsed) : undefined
+  const op = opFromHex(record.payload)
   if (!op) return { state, applied: [] }
   if (op.body.kind === 'create' && op.body.household !== state.household)
     return { state, applied: [] }
   const next = applyOp(state.membership, op)
   if (!isOk(next)) return { state, applied: [] }
   return { state: takeKeys({ ...state, membership: next.value }, me, op.body), applied: [opId(op)] }
-}
-
-const safeJson = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    return undefined
-  }
-}
-
-const signedOf = (input: unknown): SignedOp | undefined => {
-  const parsed = parseSignedOp(input)
-  return isOk(parsed) ? parsed.value : undefined
 }
 
 /** A bound on what a Member can make us keep for epochs we may never get a key to. */

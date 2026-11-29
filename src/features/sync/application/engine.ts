@@ -9,6 +9,8 @@ import {
   applyOp,
   householdIdFor,
   opId,
+  opToHex,
+  signDeletion,
   signOp,
   type Membership,
   type MembershipError,
@@ -83,6 +85,11 @@ export type Engine = {
   readonly invite: (role: Role) => Promise<Result<Invite, AdminError>>
   readonly setRole: (member: string, role: Role) => Promise<Result<void, AdminError>>
   readonly removeMember: (member: string) => Promise<Result<void, AdminError>>
+  /**
+   * An admin's last act: the board is deleted from the relay, for every Member,
+   * then from this device. Nothing is saved after it; the engine is done.
+   */
+  readonly deleteHousehold: () => Promise<Result<void, AdminError>>
   /** This device's own seat, to take on a new device. Undefined before the keys arrive. */
   readonly ownSeat: () => Invite | undefined
   /** The epoch keys this device holds. For tests: nothing in the app needs them. */
@@ -96,8 +103,6 @@ const PULL_ROUNDS = 50
 const JOIN_ROUNDS = 1000
 /** The relay's own limit on a record, in hex characters: `MAX_PAYLOAD` in relay/core.ts. */
 const MAX_SEALED_HEX = 65_536
-const toHex = (value: unknown): string =>
-  bytesToHex(new TextEncoder().encode(JSON.stringify(value)))
 
 const tokenOf = (state: EngineState): string | undefined => {
   const key = state.keys[String(state.membership?.epoch ?? 0)]
@@ -149,10 +154,14 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
   const unsaved = new Set<string>()
   /** The last save failed, so what is in memory is not what is stored. */
   let dirty = false
+  /** The Household was deleted: a save now would bring it back on this device. */
+  let deleted = false
   const persist = (): Promise<void> => {
+    if (deleted) return Promise.resolve()
     if (queued) return queued
     const run = saving.then(async () => {
       queued = undefined
+      if (deleted) return
       const covered = new Set(unsaved)
       covered.forEach((id) => unsaved.delete(id))
       const saved = serialise(state)
@@ -288,7 +297,7 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
     if (!token || epoch === undefined) return err('noKey')
     const valid = applyOp(state.membership, op)
     if (isErr(valid)) return err(valid.error)
-    const payload = toHex(op)
+    const payload = opToHex(op)
     const sent = rotateTo
       ? await deps.relay.rotate(state.household, token, rotateTo, payload, state.membershipSeq)
       : await deps.relay.append(state.household, token, epoch, 'membership', payload)
@@ -383,6 +392,34 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
     return publish(op, tokenFor(next, state.household))
   }
 
+  /** Signed on the membership as this device sees it; signed again on what a pull brings if that moved on. */
+  const deleteHousehold = () =>
+    serial<Result<void, AdminError>>(async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const gone = await deleteOnce()
+        if (isOk(gone) || gone.error !== 'epoch') return gone
+        const pulled = await pull()
+        if (isErr(pulled)) return pulled
+      }
+      return err('conflict')
+    })
+
+  const deleteOnce = async (): Promise<Result<void, AdminError>> => {
+    const denied = requireAdmin()
+    if (denied) return err(denied)
+    const token = tokenOf(state)
+    if (!token || !state.membership) return err('noKey')
+    const proof = signDeletion(state.membership, me)
+    const gone = await deps.relay.remove(state.household, token, proof)
+    if (isErr(gone)) return err(gone.error)
+    deleted = true
+    // After any save already running, so it cannot write the board back.
+    await saving
+    await deps.storage.set(snapshotKey(state.household), '')
+    await deps.vault.set(keysKey(state.household), '')
+    return ok(undefined)
+  }
+
   const writeMany = (
     entity: string,
     fields: { readonly [field: string]: FieldValue },
@@ -454,6 +491,7 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
     invite,
     setRole,
     removeMember,
+    deleteHousehold,
     ownSeat: () => {
       const token = tokenOf(state)
       return token === undefined
@@ -516,7 +554,7 @@ export const createHousehold = async (
   )
   const membership = applyOp(undefined, genesis)
   if (!isOk(membership)) return err('rejected')
-  const created = await deps.relay.create(household, tokenFor(key, household), toHex(genesis))
+  const created = await deps.relay.create(household, tokenFor(key, household), opToHex(genesis))
   if (isErr(created)) return err(created.error)
   const state: EngineState = {
     ...empty(household, me, deps.clock.now().getTime()),

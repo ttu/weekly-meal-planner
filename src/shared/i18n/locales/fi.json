@@ -276,7 +276,8 @@
       "too-many-slots": "Enempää paikkoja ei päiväsarakkeeseen mahdu.",
       "last-slot": "Taululla pitää olla ainakin yksi ateriapaikka.",
       "name-required": "Anna paikalle ensin nimi.",
-      "writeFailed": "Paikkojen tallennus ei onnistunut. Yritä uudelleen."
+      "writeFailed": "Paikkojen tallennus ei onnistunut. Yritä uudelleen.",
+      "deleteFailed": "Taloutta ei voitu poistaa. Tarkista yhteys ja yritä uudelleen."
     },
     "appearance": "Ulkoasu",
     "appearance_light": "Vaalea",
@@ -320,7 +321,12 @@
     "recovery": "Palautuslinkki",
     "recoveryBody": "Tallenna tämä linkki salasanojen hallintaan. Uudella tai korvaavalla puhelimella avaa se tai liitä se liittymisnäkymään, niin jatkat omana itsenäsi. Kuka tahansa, jolla linkki on, voi käyttää taulua sinuna, kunnes ylläpitäjä poistaa sinut.",
     "recoverySave": "Tallenna palautuslinkkini",
-    "recoveryCopied": "Palautuslinkki kopioitu"
+    "recoveryCopied": "Palautuslinkki kopioitu",
+    "delete": "Poista talous",
+    "deleteBody": "Poistaa taulun, sen ateriat ja suunnitelmat kaikilta jäseniltä, välityspalvelimelta ja tästä puhelimesta. Poistoa ei voi perua.",
+    "deleteAction": "Poista talous",
+    "deleteTitle": "Poistetaanko talous kaikilta?",
+    "deleteDetail": "Jokainen jäsen menettää taulun. Mikään ei tuo sitä takaisin, ei edes palautuslinkki."
   },
   "dayOne": {
     "title": "Taululla ei ole vielä mitään.",

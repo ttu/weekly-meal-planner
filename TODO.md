@@ -27,13 +27,6 @@ you want to overturn one, change the spec first.
 - Relay: membership records are capped at 20 a minute per board, so a hostile
   Member cannot keep an admin's removal of them from landing. The same Member
   can make an admin's invite wait a minute; removing them ends it.
-- Relay: `rotate` is authorised by the current epoch token alone, so any
-  current Member could move the board to a token only they know and lock the
-  others out, and nothing recovers it. It is a denial of service by someone
-  already in the family, not a way to read data. The fix is an admin-only
-  rotation secret (or a signature the relay checks), distributed in `setRole`
-  ops and rotated on demotion, plus a client that reports a rotation record
-  that is not a valid removal instead of stalling quietly.
 - Two advisories are ignored in `package.json` (`pnpm.auditConfig.ignoreGhsas`)
   because no compatible patched release exists. `zod` (GHSA-mrhx-c7xc-m3w5)
   via `@expo/cli`, which pins `zod@^3` and the fix is only in 4.6.6;
@@ -66,7 +59,7 @@ light screens beyond Settings, drag and drop, the wide layout. What is left:
    against Cloudflare) and set `EXPO_PUBLIC_RELAY_URL`. Check Durable Objects'
    limits and price, and the cost of every device polling (15 s while busy, 2
    minutes when quiet).
-2. **Grow the e2e suite** (`docs/04-testing.md`). The critical flows are covered;
+2. **Grow the e2e suite** (`docs/04-testing.md`). `e2e/sharing.spec.ts` "two Members share a board" is flaky: 1 of 3 runs (Nov 2026, `--repeat-each`) a change does not cross within its 35 s wait (Carbonara one run, Tacos another), both boards still open. The critical flows are covered;
    not yet drag and drop, Leftovers, Staples and Extras on the Shopping List, or
    dark mode.
 3. **Recovery link follow-ups.** The link (Settings) is built. Not yet: a one-tap
@@ -101,7 +94,7 @@ light screens beyond Settings, drag and drop, the wide layout. What is left:
   with no expiry or single use, and unclaimed seats show only as "Unnamed"
   Members. Add an expiry and a list of unclaimed invites to revoke. Also, leaving
   a board does not delete its snapshot or keys from the device (`KeyValue` has no
-  delete).
+  delete; deleting the Household blanks them instead).
 
 - A Member cannot change their own name or colour after joining, and leaving
   a board only forgets it on this device: the seat stays until an admin removes

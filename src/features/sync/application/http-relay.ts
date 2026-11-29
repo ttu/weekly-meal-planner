@@ -78,6 +78,10 @@ export const httpRelay = (baseUrl: string, fetcher: Fetch, timeoutMs = TIMEOUT_M
       stamped('append', board, token, { epoch, kind }, kind, payload),
     rotate: (board, token, newToken, payload, afterMembership) =>
       stamped('rotate', board, token, { newToken, afterMembership }, 'membership', payload),
+    remove: async (board, token, proof) => {
+      const result = await call('delete', board, token, { proof }, z.object({}))
+      return result.kind === 'err' ? result : ok(undefined)
+    },
     pull: async (board, token, after) => {
       const result = await call('pull', board, token, { after }, pulled)
       return result.kind === 'err' ? result : ok(result.value.records)

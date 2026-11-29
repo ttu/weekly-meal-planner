@@ -18,14 +18,15 @@ const NONE = { household: undefined, member: undefined, userId: undefined } as c
 
 /**
  * The Household and Member the screens see, read from the synced board. A
- * Member who has been removed sees no Household, as a stranger would.
+ * Member who has been removed, or whose board the relay no longer has (it was
+ * deleted), sees no Household, as a stranger would.
  */
 export const useBoardSession = (): BoardSession => {
   const { ready } = useSync()
   const view = useView()
   const data = useData()
   const session = useMemo(() => {
-    if (!view || !data || view.status === 'removed') return { ...NONE, checked: ready }
+    if (!view || !data || view.status !== 'ok') return { ...NONE, checked: ready }
     const me = readMembers(view, data).find((m) => m.id === brand<string, 'MemberId'>(view.me))
     return {
       household: readSettings(view, data),

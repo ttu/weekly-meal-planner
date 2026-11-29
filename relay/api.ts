@@ -1,6 +1,7 @@
 import {
   appendRecord,
   createBoard,
+  deleteBoard,
   pullRecords,
   rotateBoard,
   RelayFailure,
@@ -42,6 +43,8 @@ const run = async (kv: Kv, call: Call, now: number): Promise<unknown> => {
       return appendRecord(kv, call.token, b.epoch, b.kind, b.payload, now)
     case 'rotate':
       return rotateBoard(kv, call.token, b.newToken, b.payload, now, b.afterMembership)
+    case 'delete':
+      return deleteBoard(kv, call.token, b.proof)
     case 'pull':
       return { records: await pullRecords(kv, call.token, b.after) }
     default:
