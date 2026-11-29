@@ -1,4 +1,4 @@
-import { darkColours, lightColours, type Colours } from './palette'
+import { PALETTES, coloursFor, type Colours } from './palette'
 
 /**
  * The design system commits to WCAG 2.1 AA: 4.5:1 for body text, 3:1 for large
@@ -39,10 +39,14 @@ const bodyText = (c: Colours): readonly [string, string][] => [
   ['textGhost', c.textGhost],
 ]
 
-describe.each([
-  ['light', lightColours],
-  ['dark', darkColours],
-])('%s palette', (_name, colours) => {
+// Every palette in both schemes: a Member who picks Kuusi reads the same board.
+describe.each(
+  PALETTES.flatMap((palette) =>
+    (['light', 'dark'] as const).map(
+      (scheme) => [`${palette} ${scheme}`, coloursFor(scheme, palette)] as const,
+    ),
+  ),
+)('%s', (_name, colours) => {
   describe.each(grounds(colours))('on %s', (_groundName, ground) => {
     it.each(bodyText(colours))('%s is readable as body text', (_token, colour) => {
       expect(contrast(colour, ground)).toBeGreaterThanOrEqual(4.5)

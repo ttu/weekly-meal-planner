@@ -1,7 +1,14 @@
 import { Pressable, Text } from 'react-native'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
-import { ThemeProvider, themed, useSchemeChoice, useTheme, useThemed } from './theme'
-import { darkColours, lightColours } from './palette'
+import {
+  ThemeProvider,
+  themed,
+  usePaletteChoice,
+  useSchemeChoice,
+  useTheme,
+  useThemed,
+} from './theme'
+import { PALETTES, coloursFor, darkColours, lightColours, type PaletteId } from './palette'
 import type { SchemeChoice } from './scheme'
 
 const sheets = themed((theme) => ({ box: { backgroundColor: theme.color.surface } }))
@@ -35,8 +42,9 @@ const Chooser = (): React.JSX.Element => {
 
 describe('theme', () => {
   it('builds one sheet per scheme, not one per render', () => {
-    expect(sheets.light.box.backgroundColor).toBe(lightColours.surface)
-    expect(sheets.dark.box.backgroundColor).toBe(darkColours.surface)
+    expect(sheets.savi.light.box.backgroundColor).toBe(lightColours.surface)
+    expect(sheets.savi.dark.box.backgroundColor).toBe(darkColours.surface)
+    expect(sheets.kuusi.light.box.backgroundColor).toBe(coloursFor('light', 'kuusi').surface)
   })
 
   it('serves the light theme by default', async () => {
@@ -57,9 +65,13 @@ describe('theme', () => {
   // screen renders `undefined` and react-native-web quietly drops it.
   it('names the same colours in both schemes', () => {
     const alphabetically = (a: string, b: string): number => a.localeCompare(b)
-    expect(Object.keys(darkColours).sort(alphabetically)).toEqual(
-      Object.keys(lightColours).sort(alphabetically),
-    )
+    for (const palette of PALETTES) {
+      for (const scheme of ['light', 'dark'] as const) {
+        expect(Object.keys(coloursFor(scheme, palette)).sort(alphabetically)).toEqual(
+          Object.keys(lightColours).sort(alphabetically),
+        )
+      }
+    }
   })
 
   it('ignores a dark device until someone chooses dark', async () => {
@@ -91,5 +103,43 @@ describe('theme', () => {
     await fireEvent.press(view.getByTestId('go-light'))
     expect(write).toHaveBeenCalledWith('light')
     expect(view.getByTestId('probe')).toHaveTextContent(lightColours.action)
+  })
+
+  it('draws the palette chosen on this device, and writes a new one down', async () => {
+    const write = jest.fn<Promise<void>, [PaletteId]>().mockResolvedValue(undefined)
+    const paletteStore = {
+      read: (): Promise<PaletteId> => Promise.resolve<PaletteId>('vuono'),
+      write,
+    }
+    const Picker = (): React.JSX.Element => {
+      const { setPalette } = usePaletteChoice()
+      return (
+        <>
+          <Probe />
+          <Pressable
+            testID="go-kuusi"
+            onPress={() => {
+              setPalette('kuusi')
+            }}
+          >
+            <Text>kuusi</Text>
+          </Pressable>
+        </>
+      )
+    }
+
+    const view = await render(
+      <ThemeProvider paletteStore={paletteStore}>
+        <Picker />
+      </ThemeProvider>,
+    )
+
+    await waitFor(() => {
+      expect(view.getByTestId('probe')).toHaveTextContent(coloursFor('light', 'vuono').action)
+    })
+
+    await fireEvent.press(view.getByTestId('go-kuusi'))
+    expect(write).toHaveBeenCalledWith('kuusi')
+    expect(view.getByTestId('probe')).toHaveTextContent(coloursFor('light', 'kuusi').action)
   })
 })

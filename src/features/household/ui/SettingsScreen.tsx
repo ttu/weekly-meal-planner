@@ -16,6 +16,7 @@ import { useTranslation } from '@/shared/i18n'
 import { MAX_SLOTS, SLOT_PRESETS, slotName, type SlotEditError } from '../domain/slot-edit'
 import type { BoardMember } from '../application/board-data'
 import { MembersSection } from './MembersSection'
+import { PalettePicker } from './PalettePicker'
 import { SizeStepper } from './SizeStepper'
 import type { HouseholdSize, Slot, SlotKey } from '../domain/types'
 import { KeyboardAvoiding } from '@/shared/ui/KeyboardAvoiding'
@@ -55,7 +56,11 @@ type Props = {
 
 const sheets = themed((tokens) =>
   StyleSheet.create({
-    title: { ...tokens.type.display, color: tokens.color.textPrimary },
+    title: {
+      ...tokens.type.display,
+      color: tokens.color.textPrimary,
+      marginBottom: tokens.space.lg,
+    },
     body: { ...tokens.type.body, color: tokens.color.textMuted, marginBottom: tokens.space.lg },
     row: {
       flexDirection: 'row',
@@ -84,6 +89,8 @@ const sheets = themed((tokens) =>
     sizeHint: { ...tokens.type.meta, color: tokens.color.textSupport, marginTop: tokens.space.sm },
     hint: { ...tokens.type.meta, color: tokens.color.textSupport, marginBottom: tokens.space.md },
     members: { marginTop: tokens.space.xl },
+    scheme: { marginTop: tokens.space.md },
+    board: { marginTop: tokens.space.xl },
   }),
 )
 
@@ -137,7 +144,33 @@ export const SettingsScreen = ({
       >
         <BackLink onPress={onBack} />
         <Text style={styles.title}>{t('settings.title')}</Text>
-        <Text style={styles.body}>{t('settings.slotsBody')}</Text>
+
+        {/* This device first: how it looks here, then what the whole board shares. */}
+        <Text style={formStyles.label}>{t('settings.appearance')}</Text>
+        <PalettePicker />
+        <RadioGroup label={t('settings.scheme')} style={[styles.presets, styles.scheme]}>
+          {APPEARANCES.map((option, index) => (
+            <Pressable
+              key={option}
+              style={[formStyles.chip, styles.preset, choice === option && formStyles.chipSelected]}
+              onPress={() => {
+                setChoice(option)
+              }}
+              accessibilityRole="radio"
+              aria-checked={choice === option}
+              tabIndex={rovingTabIndex(index, APPEARANCES.indexOf(choice))}
+              accessibilityLabel={t(`settings.appearance_${option}`)}
+              testID={`settings-appearance-${option}`}
+            >
+              <Text style={formStyles.chipText}>{t(`settings.appearance_${option}`)}</Text>
+            </Pressable>
+          ))}
+        </RadioGroup>
+        <Text style={[styles.hint, { marginTop: tokens.space.sm }]}>
+          {t('settings.appearanceHint')}
+        </Text>
+
+        <Text style={[styles.body, styles.board]}>{t('settings.slotsBody')}</Text>
 
         <Text style={formStyles.label}>{t('settings.slots')}</Text>
         {slots.map((slot, index) => (
@@ -271,31 +304,6 @@ export const SettingsScreen = ({
         </RadioGroup>
         <Text style={[styles.hint, { marginTop: tokens.space.sm }]}>
           {t('settings.languageHint')}
-        </Text>
-
-        <Text style={[formStyles.label, { marginTop: tokens.space.xl }]}>
-          {t('settings.appearance')}
-        </Text>
-        <RadioGroup label={t('settings.appearance')} style={styles.presets}>
-          {APPEARANCES.map((option, index) => (
-            <Pressable
-              key={option}
-              style={[formStyles.chip, styles.preset, choice === option && formStyles.chipSelected]}
-              onPress={() => {
-                setChoice(option)
-              }}
-              accessibilityRole="radio"
-              aria-checked={choice === option}
-              tabIndex={rovingTabIndex(index, APPEARANCES.indexOf(choice))}
-              accessibilityLabel={t(`settings.appearance_${option}`)}
-              testID={`settings-appearance-${option}`}
-            >
-              <Text style={formStyles.chipText}>{t(`settings.appearance_${option}`)}</Text>
-            </Pressable>
-          ))}
-        </RadioGroup>
-        <Text style={[styles.hint, { marginTop: tokens.space.sm }]}>
-          {t('settings.appearanceHint')}
         </Text>
 
         <View style={styles.members}>

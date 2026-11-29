@@ -88,5 +88,6 @@ export const formStylesSheets = themed((tokens) =>
 )
 
 /** The form vocabulary in the scheme the device is in. */
-export const useFormStyles = (): ReturnType<typeof useThemed<(typeof formStylesSheets)['light']>> =>
-  useThemed(formStylesSheets)
+export const useFormStyles = (): ReturnType<
+  typeof useThemed<(typeof formStylesSheets)['savi']['light']>
+> => useThemed(formStylesSheets)
