@@ -71,5 +71,6 @@ export const cardStylesSheets = themed((tokens) =>
   }),
 )
 
-export const useCardStyles = (): ReturnType<typeof useThemed<(typeof cardStylesSheets)['light']>> =>
-  useThemed(cardStylesSheets)
+export const useCardStyles = (): ReturnType<
+  typeof useThemed<(typeof cardStylesSheets)['savi']['light']>
+> => useThemed(cardStylesSheets)

@@ -152,8 +152,140 @@ export const darkShadows: Shadows = {
 
 export type Scheme = 'light' | 'dark'
 
-export const coloursFor = (scheme: Scheme): Colours =>
-  scheme === 'dark' ? darkColours : lightColours
+/**
+ * The colour palette a Member picked for this device (design/palette-handoff.md).
+ * Never synced: two Members of one Household can see the same board in
+ * different colours. Roles never move between palettes — `action` is the only
+ * action colour, `affirm` marks today, `backlog` is amber and only the Backlog.
+ *
+ * Savi is the light and dark palettes above, unchanged. The other three are
+ * the handoff's hexes with every colour that failed `contrast.test.ts` darkened
+ * (light) or lifted (dark) along its own lightness until it passed: in all
+ * three that was the Backlog amber, the empty-Slot dash and the ticked line,
+ * which the handoff drew at about 2:1. Their dark schemes keep the shared warm
+ * grounds and change only the action and today colours.
+ */
+export type PaletteId = 'savi' | 'puolukka' | 'kuusi' | 'vuono'
+
+export const PALETTES: readonly PaletteId[] = ['savi', 'puolukka', 'kuusi', 'vuono']
+
+export const DEFAULT_PALETTE: PaletteId = 'savi'
+
+const LIGHT: Readonly<Record<PaletteId, Colours>> = {
+  savi: lightColours,
+  puolukka: {
+    ...lightColours,
+    surface: '#F9F3F1',
+    surfaceSunken: '#EFE6E4',
+    surfaceRaised: '#FFFFFF',
+    surfaceInset: '#F1E6E3',
+    surfacePane: '#FCF8F7',
+    textPrimary: '#2A1E1F',
+    textMuted: '#6F5D5A',
+    textSupport: '#614F4D',
+    textGhost: '#7A6460',
+    rule: '#DDCAC5',
+    cardBorder: '#E6D7D3',
+    cardDivider: '#F1E6E3',
+    dashed: '#AE8378',
+    dashedInset: '#A77B6F',
+    action: '#A8324A',
+    actionPressed: '#84263A',
+    affirm: '#3F6B60',
+    backlog: '#BB8219',
+    textDone: '#A7908A',
+    scrim: 'rgba(42, 30, 31, 0.36)',
+    dropTint: 'rgba(168, 50, 74, 0.06)',
+    todayTint: 'rgba(63, 107, 96, 0.05)',
+    todayEdge: 'rgba(63, 107, 96, 0.35)',
+  },
+  kuusi: {
+    ...lightColours,
+    surface: '#F3F5EF',
+    surfaceSunken: '#E6E9E2',
+    surfaceRaised: '#FFFFFF',
+    surfaceInset: '#E8ECE3',
+    surfacePane: '#F8FAF5',
+    textPrimary: '#1D231C',
+    textMuted: '#5D6658',
+    textSupport: '#515A4D',
+    textGhost: '#66705F',
+    rule: '#CFD7C9',
+    cardBorder: '#DAE0D4',
+    cardDivider: '#E8ECE3',
+    dashed: '#7F936F',
+    dashedInset: '#7A8C6A',
+    action: '#2F6B4F',
+    actionPressed: '#22513B',
+    affirm: '#3D6487',
+    backlog: '#B8841F',
+    textDone: '#8D9886',
+    scrim: 'rgba(29, 35, 28, 0.36)',
+    dropTint: 'rgba(47, 107, 79, 0.06)',
+    todayTint: 'rgba(61, 100, 135, 0.05)',
+    todayEdge: 'rgba(61, 100, 135, 0.35)',
+  },
+  vuono: {
+    ...lightColours,
+    surface: '#F2F4F7',
+    surfaceSunken: '#E4E8ED',
+    surfaceRaised: '#FFFFFF',
+    surfaceInset: '#E6EBF0',
+    surfacePane: '#F8F9FB',
+    textPrimary: '#1B212B',
+    textMuted: '#5A6471',
+    textSupport: '#4E5865',
+    textGhost: '#626D7A',
+    rule: '#CCD5DF',
+    cardBorder: '#D8DFE7',
+    cardDivider: '#E6EBF0',
+    dashed: '#7A8FA8',
+    dashedInset: '#7388A0',
+    action: '#2C5E8C',
+    actionPressed: '#1F466B',
+    affirm: '#4A7651',
+    backlog: '#B7831C',
+    textDone: '#8A96A3',
+    scrim: 'rgba(27, 33, 43, 0.36)',
+    dropTint: 'rgba(44, 94, 140, 0.06)',
+    todayTint: 'rgba(74, 118, 81, 0.05)',
+    todayEdge: 'rgba(74, 118, 81, 0.35)',
+  },
+}
+
+const DARK: Readonly<Record<PaletteId, Colours>> = {
+  savi: darkColours,
+  puolukka: {
+    ...darkColours,
+    action: '#D2697E',
+    actionPressed: '#DA8496',
+    affirm: '#589585',
+    dropTint: 'rgba(210, 105, 126, 0.14)',
+    todayTint: 'rgba(88, 149, 133, 0.08)',
+    todayEdge: 'rgba(88, 149, 133, 0.4)',
+  },
+  kuusi: {
+    ...darkColours,
+    action: '#449B72',
+    actionPressed: '#50B284',
+    affirm: '#618EB7',
+    dropTint: 'rgba(68, 155, 114, 0.14)',
+    todayTint: 'rgba(97, 142, 183, 0.08)',
+    todayEdge: 'rgba(97, 142, 183, 0.4)',
+  },
+  vuono: {
+    ...darkColours,
+    action: '#518FC8',
+    actionPressed: '#6CA0D1',
+    affirm: '#5F9768',
+    dropTint: 'rgba(81, 143, 200, 0.14)',
+    todayTint: 'rgba(95, 151, 104, 0.08)',
+    todayEdge: 'rgba(95, 151, 104, 0.4)',
+  },
+}
+
+export const coloursFor = (scheme: Scheme, palette: PaletteId = DEFAULT_PALETTE): Colours =>
+  (scheme === 'dark' ? DARK : LIGHT)[palette]
 
 export const shadowsFor = (scheme: Scheme): Shadows =>
   scheme === 'dark' ? darkShadows : lightShadows

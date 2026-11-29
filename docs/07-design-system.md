@@ -137,8 +137,8 @@ A colour that sits on top of `action` or `affirm` uses `onAction`, never
 `surfaceRaised` — white on paper, near-black in the dark.
 
 Mechanically: a stylesheet that uses colours is wrapped in `themed(...)`, which
-builds one sheet per scheme at module load, and the component picks with
-`useThemed(sheets)`. Values are captured by `StyleSheet.create`, so a single
+builds one sheet per palette and scheme at module load, and the component picks
+with `useThemed(sheets)`. Values are captured by `StyleSheet.create`, so a single
 sheet cannot follow the scheme; building both up front keeps styles off the
 render path. `useTheme()` is for the handful of colours that are props rather
 than styles — a placeholder colour, an avatar's ring.
@@ -152,6 +152,26 @@ in front of you.
 
 Storybook has a Scheme toolbar that pins one, so a story can be looked at in
 both without changing the machine's setting.
+
+## Four palettes
+
+On top of the scheme, each device picks a colour palette in Settings →
+Appearance: **Savi** (the default, warm paper and terracotta), **Puolukka**
+(linen, lingonberry red), **Kuusi** (moss, spruce green) and **Vuono** (cool
+grey, fjord blue). Source: `design/palette-handoff.md` and the "Settings ·
+colour palette" section of the canvas. Like the scheme it is remembered on the
+device (`meal-planner.palette`) and never written to the board, so two Members
+can see one board in different colours. It applies on tap; there is no Save.
+
+The roles never move between palettes: `action` is the one action colour,
+`affirm` marks today and confirmations, `backlog` is amber and only the
+Backlog. Savi is the light and dark palettes above, unchanged. The other three
+are the handoff's colours with every one that failed `contrast.test.ts`
+darkened along its own lightness until it passed. The handoff drew the Backlog
+amber and the empty-Slot dash at about 2:1 in all of them, so all three now
+have an ochre Backlog edge like Savi's. In the dark scheme they share Savi's
+warm grounds and lift only `action` and `affirm` to their own hues. The
+contrast test runs over every palette in both schemes.
 
 ## The two layouts
 
