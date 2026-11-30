@@ -11,6 +11,7 @@ import {
   opId,
   opToHex,
   signDeletion,
+  type DeletionProof,
   signOp,
   type Membership,
   type MembershipError,
@@ -156,6 +157,12 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
   let dirty = false
   /** The Household was deleted: a save now would bring it back on this device. */
   let deleted = false
+  /**
+   * A delete sent but not answered (its reply was lost): the relay may have done
+   * it. Sent again as it was, so the relay can say so, even once this device is
+   * shut out of the board it deleted.
+   */
+  let unanswered: { token: string; proof: DeletionProof } | undefined
   const persist = (): Promise<void> => {
     if (deleted) return Promise.resolve()
     if (queued) return queued
@@ -230,6 +237,7 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
 
   // A refusal means this device lost access; being offline does not.
   const lockOut = async (error: RelayError): Promise<Result<void, RelayError>> => {
+    if (error === 'forbidden' && unanswered) await deleteOnce()
     if (error === 'forbidden' && state.status === 'ok')
       await commit({ ...state, status: 'lockedOut' })
     return err(error)
@@ -407,14 +415,24 @@ const make = (deps: Deps, me: Identity, initial: EngineState, savedVault?: strin
       return err('conflict')
     })
 
-  const deleteOnce = async (): Promise<Result<void, AdminError>> => {
+  const deletion = (): Result<{ token: string; proof: DeletionProof }, AdminError> => {
+    if (unanswered) return ok(unanswered)
     const denied = requireAdmin()
     if (denied) return err(denied)
     const token = tokenOf(state)
     if (!token || !state.membership) return err('noKey')
-    const proof = signDeletion(state.membership, me)
-    const gone = await deps.relay.remove(state.household, token, proof)
+    return ok({ token, proof: signDeletion(state.membership, me) })
+  }
+
+  const deleteOnce = async (): Promise<Result<void, AdminError>> => {
+    const request = deletion()
+    if (isErr(request)) return request
+    unanswered = request.value
+    const gone = await deps.relay.remove(state.household, request.value.token, request.value.proof)
+    // A refusal is an answer; only a reply that never came may hide a done delete.
+    if (isErr(gone) && gone.error !== 'offline') unanswered = undefined
     if (isErr(gone)) return err(gone.error)
+    unanswered = undefined
     deleted = true
     // After any save already running, so it cannot write the board back.
     await saving

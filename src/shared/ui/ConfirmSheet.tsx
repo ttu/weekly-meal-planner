@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { themed, useThemed } from '@/shared/theme/theme'
 
 const sheets = themed((tokens) =>
@@ -50,7 +50,16 @@ export const ConfirmSheet = ({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet} testID="confirm-sheet">
+        <View
+          style={styles.sheet}
+          testID="confirm-sheet"
+          // On web the Modal is a bare container: name it as the dialog a screen reader announces.
+          {...(Platform.OS === 'web' && {
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': message,
+          })}
+        >
           <Text style={styles.message}>{message}</Text>
           {detail !== undefined && (
             <Text style={styles.detail} testID="confirm-detail">

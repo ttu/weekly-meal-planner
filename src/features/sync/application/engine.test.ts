@@ -297,7 +297,8 @@ describe('sync engine', () => {
       expect(errorOf(await carol.sync())).toBe('forbidden')
     })
 
-    it('finishes on a second try when the relay deleted the board but the reply was lost', async () => {
+    /** A device whose first delete reaches the relay, which deletes the board, but whose reply is lost. */
+    const lostReply = async () => {
       const dev = device('alice')
       let lose = true
       const relay = {
@@ -312,8 +313,21 @@ describe('sync engine', () => {
       const me = newIdentity(dev.random)
       const alice = must(await createHousehold({ ...dev, relay }, me))
       expect(errorOf(await alice.deleteHousehold())).toBe('offline')
+      return { alice, dev, me }
+    }
+
+    it('finishes on a second try when the relay deleted the board but the reply was lost', async () => {
+      const { alice, dev, me } = await lostReply()
       must(await alice.deleteHousehold())
       expect(await openHousehold(dev, me, alice.household)).toBeUndefined()
+    })
+
+    it('finishes a delete whose reply was lost when a sync finds the board gone', async () => {
+      const { alice, dev, me } = await lostReply()
+      expect(errorOf(await alice.sync())).toBe('forbidden')
+      expect(alice.view().status).toBe('lockedOut')
+      expect(await openHousehold(dev, me, alice.household)).toBeUndefined()
+      expect(await dev.vault.get(`sync/${alice.household}/keys`)).toBeFalsy()
     })
 
     it('refuses a plain Member, and leaves the board as it was', async () => {

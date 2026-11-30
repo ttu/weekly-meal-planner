@@ -56,6 +56,9 @@ test('an admin deletes the Household from the relay, their device and everyone e
 
   await openSettings(aino.page)
   await aino.page.getByTestId('settings-delete').click()
+  await expect(
+    aino.page.getByRole('dialog', { name: 'Delete the household for everyone?' }),
+  ).toBeVisible()
   await aino.page.getByTestId('confirm-yes').click()
   await expect(aino.page.getByTestId('start-board-name')).toBeVisible()
   // Gone from this device: a reload does not bring it back.
