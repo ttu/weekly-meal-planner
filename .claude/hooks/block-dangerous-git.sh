@@ -320,7 +320,9 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
   allowed_api_write() {
     local -a argv=()
     local tok
-    while IFS= read -r -d '' tok; do argv+=("$tok"); done < <(printf '%s' "$1" | xargs printf '%s\0' 2>/dev/null)
+    # A newline left in a segment is inside quotes (the splitter broke on the
+    # rest); xargs rejects one there, so read it as a space for the check.
+    while IFS= read -r -d '' tok; do argv+=("$tok"); done < <(printf '%s' "${1//$'\n'/ }" | xargs printf '%s\0' 2>/dev/null)
     local n=${#argv[@]}
     if (( n >= 2 )) && [[ "${argv[n-2]}" == "--jq" || "${argv[n-2]}" == "-q" ]]; then n=$((n - 2)); fi
     [[ "${argv[0]:-}" == "gh" && "${argv[1]:-}" == "api" ]] || return 1
@@ -335,11 +337,24 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
       [[ "${argv[i+1]}" == "-f" || "${argv[i+1]}" == "--raw-field" ]] &&
       [[ "${argv[i+2]}" == body=* ]]
   }
-  while IFS= read -r segment; do
+  while IFS= read -r -d $'\001' segment; do
     seg_norm=$(normalize "$segment")
     printf '%s' "$seg_norm" | grep -qEi "$API_WRITE" || continue
     trimmed=$(printf '%s' "$segment" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
-    if printf '%s' "$trimmed" | grep -qE '[$`]|<\(|>\('; then
+    # What the shell expands: the text outside single quotes. `$` and
+    # backticks inside them are literal, as in a reply quoting `code`.
+    unquoted=$(printf '%s' "$trimmed" | awk 'BEGIN { RS = "\001" } {
+      out = ""; sq = 0; dq = 0
+      for (i = 1; i <= length($0); i++) {
+        c = substr($0, i, 1)
+        if (c == "\\" && !sq) { out = out c substr($0, i + 1, 1); i++; continue }
+        if (c == "\047" && !dq) { sq = !sq; continue }
+        if (c == "\"" && !sq) dq = !dq
+        if (!sq) out = out c
+      }
+      printf "%s", out
+    }')
+    if printf '%s' "$unquoted" | grep -qE '[$`]|<\(|>\('; then
       allowed=0   # built by the shell: what runs cannot be read from the text
     elif allowed_api_write "$trimmed"; then
       allowed=1
@@ -362,12 +377,19 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
     for (i = 1; i <= length($0); i++) {
       c = substr($0, i, 1)
       if (c == "\\" && !sq) { out = out c substr($0, i + 1, 1); i++; continue }
+      # A # starting a word comments to the end of the line, quotes and all, as
+      # in bash; else a quote after --jq # hides the call on the next line.
+      if (c == "#" && !sq && !dq && (out == "" || substr(out, length(out), 1) ~ /[ \t()<>]/)) {
+        while (i < length($0) && substr($0, i + 1, 1) != "\n") i++
+        continue
+      }
       if (c == "\047" && !dq) sq = !sq
       else if (c == "\"" && !sq) dq = !dq
-      if (!sq && !dq && (c == ";" || c == "&" || c == "|" || c == "\n")) { print out; out = ""; continue }
+      if (!sq && !dq && (c == ";" || c == "&" || c == "|" || c == "\n")) { printf "%s\001", out; out = ""; continue }
       out = out c
     }
-    print out
+    # \001, not a newline, ends a segment: a quoted reply body can span lines.
+    printf "%s\001", out
   }')
   exit 0
 fi

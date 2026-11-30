@@ -96,7 +96,8 @@ tool, active on the host as well. It covers what GitHub cannot see:
   (`gh api repos/<o>/<r>/pulls/<n>/comments/<id>/replies -f body=...`) and
   resolving or unresolving a review thread through GraphQL
   (`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<id>"}) { thread { isResolved } } }'`,
-  single-quoted). A field or method flag with its value attached
+  single-quoted). A single-quoted reply body may hold backticks, `$` and
+  several lines; anything the shell would expand is refused. A field or method flag with its value attached
   (`-ftitle=x`, `-XDELETE`) counts as a write too. The hook checks the call's arguments as the shell would split
   them, so nothing can be added beside the allowed ones. Read-only
   `gh api` calls, `gh pr comment` and `gh pr review --comment` work as usual.

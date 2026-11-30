@@ -28,6 +28,7 @@ encrypted records. No Supabase, no accounts.
 | The sync protocol and the relay    | `docs/11-sync.md`                  |
 | Colours, type, components          | `docs/07-design-system.md`         |
 | Dev container, PAT, git guardrail  | `docs/10-dev-container.md`         |
+| Docker Sandbox (`sbx`)             | `docs/12-docker-sandbox.md`        |
 | Why things are the way they are    | `docs/adr/README.md`               |
 
 ## Ubiquitous language

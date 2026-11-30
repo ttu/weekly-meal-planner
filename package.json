@@ -94,6 +94,19 @@
   },
   "packageManager": "pnpm@10.33.0",
   "pnpm": {
+    "supportedArchitectures": {
+      "os": [
+        "darwin",
+        "linux"
+      ],
+      "cpu": [
+        "current"
+      ],
+      "libc": [
+        "current",
+        "glibc"
+      ]
+    },
     "overrides": {
       "brace-expansion@<1.1.20": "^1.1.20",
       "brace-expansion@>=4.0.0 <5.0.11": "^5.0.11",
