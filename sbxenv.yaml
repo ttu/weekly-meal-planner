@@ -16,6 +16,9 @@ workspace: .
 secrets:
   github:
     command: printenv GH_MENAMI_TOKEN
+    # Read once at create: a refresh would run in the sbx daemon's environment,
+    # which may not hold the token.
+    snapshot: true
 kits:
   # Node, pnpm, Chromium, gh, the network allow list, pnpm install, Playwright MCP.
   - ./.sbx/weekly-meal-planner
