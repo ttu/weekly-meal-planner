@@ -251,6 +251,10 @@ gh api -X DELETE repos/o/r
 expect 0 "gh api repos/o/r/pulls/2/comments/1/replies -f body='Fixed #12 too.'"
 # After an escaped blank, # is mid-word: bash runs what follows it.
 expect 2 'gh api repos/o/r/pulls/2/comments/1/replies -f body=x\ #; gh api -X DELETE repos/o/r'
+# A method or field the shell supplies: the write is never in the text.
+expect 2 'gh api -X "$(printf DELETE)" repos/o/r'
+expect 2 'M=DELETE; gh api -X $M repos/o/r'
+expect 0 'gh api repos/o/r --jq .name'
 # A heredoc body expands $(...) inside what looks like single quotes.
 expect 2 "cat <<EOF
 gh api repos/o/r/pulls/2/comments/1/replies -f body='\$(gh api -X DELETE repos/o/r)'

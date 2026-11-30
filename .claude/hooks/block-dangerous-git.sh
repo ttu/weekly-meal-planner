@@ -339,14 +339,17 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
   }
   # A heredoc body is text to the shell, yet it expands $(...) even inside what
   # looks like single quotes; the splitter reads it as commands. Refuse outright.
-  if [[ "$COMMAND" == *"<<"* ]] && normalize "$COMMAND" | grep -qEi "$API_WRITE"; then
-    echo "BLOCKED: '$COMMAND' writes through the GitHub API beside a heredoc the guardrail cannot read." >&2
+  GH_API='gh[[:space:]]+api([[:space:]]|$)'
+  if [[ "$COMMAND" == *"<<"* ]] && normalize "$COMMAND" | grep -qEi "$GH_API"; then
+    echo "BLOCKED: '$COMMAND' calls the GitHub API beside a heredoc the guardrail cannot read." >&2
     echo "Send the reply as one plain call: gh api .../replies -f body='...'." >&2
     exit 2
   fi
   while IFS= read -r -d $'\001' segment; do
     seg_norm=$(normalize "$segment")
-    printf '%s' "$seg_norm" | grep -qEi "$API_WRITE" || continue
+    # Every gh api call is checked, not only visible writes: an expansion can
+    # supply the method or a field (-X "$m"), so the write is never in the text.
+    printf '%s' "$seg_norm" | grep -qEi "$GH_API" || continue
     trimmed=$(printf '%s' "$segment" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
     # What the shell expands: the text outside single quotes. `$` and
     # backticks inside them are literal, as in a reply quoting `code`.
@@ -363,6 +366,8 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
     }')
     if printf '%s' "$unquoted" | grep -qE '[$`]|<\(|>\('; then
       allowed=0   # built by the shell: what runs cannot be read from the text
+    elif ! printf '%s' "$seg_norm" | grep -qEi "$API_WRITE"; then
+      continue    # a plain read
     elif allowed_api_write "$trimmed"; then
       allowed=1
     elif printf '%s' "$seg_norm" | grep -qEi '^[[:space:]]*gh[[:space:]]+api[[:space:]]+graphql([[:space:]]|$)' &&
