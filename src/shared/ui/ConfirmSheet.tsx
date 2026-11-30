@@ -48,18 +48,16 @@ export const ConfirmSheet = ({
   const styles = useThemed(sheets)
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      // On web the Modal is the dialog (react-native-web passes this through); name it.
+      {...(Platform.OS === 'web' && { 'aria-label': message })}
+    >
       <View style={styles.backdrop}>
-        <View
-          style={styles.sheet}
-          testID="confirm-sheet"
-          // On web the Modal is a bare container: name it as the dialog a screen reader announces.
-          {...(Platform.OS === 'web' && {
-            role: 'dialog',
-            'aria-modal': true,
-            'aria-label': message,
-          })}
-        >
+        <View style={styles.sheet} testID="confirm-sheet">
           <Text style={styles.message}>{message}</Text>
           {detail !== undefined && (
             <Text style={styles.detail} testID="confirm-detail">
