@@ -20,9 +20,9 @@ decrypt, and merge. The relay never holds a key.
 | Crypto               | `domain/crypto.ts`      | XChaCha20-Poly1305 events, X25519 sealed key delivery                        |
 | Identity             | `domain/identity.ts`    | A Member is their ed25519 signing key                                        |
 | Membership log       | `domain/membership.ts`  | Signed, chained add / role / remove operations                               |
-| Relay port           | `domain/relay.ts`       | create, append, rotate, pull; `application/http-relay.ts` is the HTTP client |
+| Relay port           | `domain/relay.ts`       | create, append, rotate, pull, remove (`delete` on the wire); `http-relay.ts` |
 | Ingest               | `application/ingest.ts` | Pure: one relay record into a device's state                                 |
-| Engine               | `application/engine.ts` | Create, join, write, sync, invite, setRole, removeMember                     |
+| Engine               | `application/engine.ts` | Create, join, write, sync, invite, setRole, removeMember, deleteHousehold    |
 | Data                 | `application/data.ts`   | Rows of a kind, by id, over the store                                        |
 
 ## Rules that matter
@@ -47,6 +47,15 @@ decrypt, and merge. The relay never holds a key.
   relay refuses and the token stays where everyone has its key. The removal is
   then built again on a fresh pull, up to five times. Membership records are
   capped at 20 a minute per board, so a Member cannot outrun that.
+- **The relay keeps the membership log too.** Membership records are signed
+  plaintext, so the relay applies each one as every device does (in relay order,
+  skipping what `applyOp` refuses) and keeps the result beside the board. Every
+  Member holds the token, so the token alone is not enough for the two acts that
+  take the board from the others: `rotate` takes only a valid admin-signed
+  `remove`, and `delete` only an admin's signature over the Household and the
+  current membership head (`checkDeletion`). A `remove` sent as a plain append is
+  refused, so the membership epoch and the token always move together. A board whose genesis does not match
+  its name has no membership there, so neither can happen on it.
 - **An invite is a seat.** An admin creates a Member's keys, adds them to the
   log, and hands over the secret in a link. Nobody needs to be online to join,
   and a lost phone is replaced the same way. Anyone holding the link is that
@@ -97,6 +106,23 @@ creation is checked and counted against the hourly cap in one call to the gate,
 and given back if the board is not made, also when making it fails outright. Tests run the real Worker with only
 its storage faked (`relay/memory.ts`).
 
+## Deleting the Household
+
+An admin can delete the Household from Settings. The relay drops the whole
+board (`delete`: the current token and an admin's signature on the membership
+as it stands; one signed on older membership is refused as `epoch`, and the
+device pulls and signs again; so does one sent with a token another admin's
+removal has just replaced). The relay keeps only the hash of the token it was
+deleted with, and answers the same delete again as done, so a device whose reply
+was lost, or whose local cleanup failed, finishes on the next try. A delete
+whose reply was lost is also sent again when a sync finds the board gone, so the
+device finishes it even after it is shut out (until the app restarts: the unanswered delete is
+kept in memory only). Then the device blanks its snapshot, epoch keys
+and seat, and saves nothing after. Another Member's next pull is refused, their
+device goes `lockedOut`, and it shows no Household. What they had synced stays
+on their device, as with a removal. If the relay cannot be reached nothing is
+deleted on the device.
+
 ## What a removed Member keeps
 
 Everything they had synced. Rotation protects only what is written afterwards.
@@ -104,6 +130,5 @@ The product says so where it removes someone.
 
 ## Known gaps
 
-See `TODO.md`: relay rotation is authorised by the current token alone, board
-creation is also capped for everyone together, events are not signed per author, and
+See `TODO.md`: board creation is also capped for everyone together, events are not signed per author, and
 the relay is a Cloudflare Worker and the app does not use Supabase at all.

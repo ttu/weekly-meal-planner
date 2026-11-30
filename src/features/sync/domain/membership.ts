@@ -130,13 +130,27 @@ export const parseSignedOp = (input: unknown): Result<SignedOp, 'malformed'> => 
 }
 
 /** Strict RFC 8032 checking, so a signature has one valid encoding. */
-const validSignature = (op: SignedOp): boolean => {
+const verifies = (signature: string, message: Uint8Array, signer: string): boolean => {
   try {
-    return ed25519.verify(hexToBytes(op.signature), encodeBody(op.body), hexToBytes(op.signer), {
-      zip215: false,
-    })
+    return ed25519.verify(hexToBytes(signature), message, hexToBytes(signer), { zip215: false })
   } catch {
     return false
+  }
+}
+
+const validSignature = (op: SignedOp): boolean =>
+  verifies(op.signature, encodeBody(op.body), op.signer)
+
+/** An op as the relay carries it: the hex of its JSON. */
+export const opToHex = (op: SignedOp): string => bytesToHex(encoder.encode(JSON.stringify(op)))
+
+/** The other way. Undefined for anything that is not a well-formed op; never throws. */
+export const opFromHex = (hex: string): SignedOp | undefined => {
+  try {
+    const parsed = parseSignedOp(JSON.parse(new TextDecoder().decode(hexToBytes(hex))))
+    return parsed.kind === 'ok' ? parsed.value : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -240,4 +254,48 @@ export const applyOp = (state: Membership | undefined, op: SignedOp): Result_ =>
     case 'remove':
       return remove(state, b, next)
   }
+}
+
+/**
+ * An admin's request that the relay delete the board. Bound to the Household
+ * and to the membership it was signed on (`head`), so it means nothing on
+ * another board, and nothing once membership has moved on: an admin demoted
+ * since cannot use one made before.
+ */
+export type DeletionProof = {
+  readonly signer: string
+  readonly head: string
+  readonly signature: string
+}
+
+const deletionProof = z.object({
+  signer: key,
+  head: key,
+  signature: z.string().regex(/^[0-9a-f]{128}$/),
+})
+
+const deletionMessage = (household: string, head: string): Uint8Array =>
+  encoder.encode(JSON.stringify(['menami/v1/delete', household, head]))
+
+export const signDeletion = (membership: Membership, signer: Identity): DeletionProof => ({
+  signer: memberKeyOf(signer),
+  head: membership.head,
+  signature: bytesToHex(
+    ed25519.sign(deletionMessage(membership.household, membership.head), signer.signSecretKey),
+  ),
+})
+
+/** What the relay checks. `epoch` is a proof signed on older membership: pull and sign again. */
+export const checkDeletion = (
+  membership: Membership | undefined,
+  input: unknown,
+): Result<void, 'forbidden' | 'epoch'> => {
+  const proof = deletionProof.safeParse(input)
+  if (!membership || !proof.success) return err('forbidden')
+  const { signer, head, signature } = proof.data
+  if (own(membership.members, signer)?.role !== 'admin') return err('forbidden')
+  if (head !== membership.head) return err('epoch')
+  return verifies(signature, deletionMessage(membership.household, head), signer)
+    ? ok(undefined)
+    : err('forbidden')
 }

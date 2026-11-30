@@ -12,7 +12,8 @@ const secrets = z.object({ sign: z.string(), box: z.string() })
 
 const read = async (vault: KeyValue, key: string): Promise<Identity | undefined> => {
   const stored = await vault.get(key)
-  if (stored === undefined) return undefined
+  // Empty is an erased seat.
+  if (!stored) return undefined
   const parsed = secrets.safeParse(JSON.parse(stored))
   if (!parsed.success) throw new Error('The stored identity is unreadable')
   return identityFromSecrets(hexToBytes(parsed.data.sign), hexToBytes(parsed.data.box))
@@ -56,6 +57,12 @@ export const rememberBoard = async (
 /** Let go of the open board on this device; the next start shows none. */
 export const forgetBoard = (deps: Pick<Deps, 'storage'>): Promise<void> =>
   deps.storage.set(CURRENT, '')
+
+/** The board deleted: let go of it, and of the seat's keys, which now open nothing. */
+export const eraseBoard = async (deps: Pick<Deps, 'storage' | 'vault'>): Promise<void> => {
+  await forgetBoard(deps)
+  await deps.vault.set(SEAT, '')
+}
 
 export const recallBoard = async (
   deps: Pick<Deps, 'storage' | 'vault'>,

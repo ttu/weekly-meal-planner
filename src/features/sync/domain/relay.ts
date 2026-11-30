@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex } from '@noble/hashes/utils'
 import type { Result } from '@/shared/types/result'
 import type { EpochKey } from './crypto'
+import type { DeletionProof } from './membership'
 
 export type RelayKind = 'membership' | 'event'
 
@@ -50,6 +51,8 @@ export type Relay = {
     /** The last membership record this change builds on; refused as `epoch` if another landed since. */
     afterMembership: number,
   ) => Promise<Result<RelayRecord, RelayError>>
+  /** The whole board, gone: the current token, and an admin's signature on the membership as it stands. */
+  remove: (board: string, token: string, proof: DeletionProof) => Promise<Result<void, RelayError>>
   pull: (
     board: string,
     token: string,

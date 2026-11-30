@@ -16,6 +16,7 @@ import {
   recoveryLink,
   saveSettings,
   useBoardSession,
+  type SettingsError,
   type Slot,
   type SlotEditError,
   type SlotKey,
@@ -24,11 +25,11 @@ import { useData, useSync, useView } from '@/features/sync'
 
 export default function Settings(): React.JSX.Element {
   const { household, checked: householdChecked, userId } = useBoardSession()
-  const { engine } = useSync()
+  const { engine, deleteHousehold } = useSync()
   const view = useView()
   const data = useData()
   const [isPending, setPending] = useState(false)
-  const [error, setError] = useState<SlotEditError | 'write-failed' | undefined>(undefined)
+  const [error, setError] = useState<SettingsError | undefined>(undefined)
   const [recoveryCopied, setRecoveryCopied] = useState(false)
   const [logger] = useState(() => createLogger('settings'))
 
@@ -124,6 +125,21 @@ export default function Settings(): React.JSX.Element {
       }}
       onSaveRecoveryLink={saveRecoveryLink}
       recoveryCopied={recoveryCopied}
+      onDeleteHousehold={() => {
+        setError(undefined)
+        setPending(true)
+        void deleteHousehold()
+          .then((result) => {
+            if (!isOk(result)) setError('delete-failed')
+          })
+          .catch((cause: unknown) => {
+            logger.log('error', 'settings.delete-failed', { cause: String(cause) })
+            setError('delete-failed')
+          })
+          .finally(() => {
+            setPending(false)
+          })
+      }}
       onAddPreset={(preset) => {
         apply(addPresetSlot(slots, preset))
       }}

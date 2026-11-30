@@ -1,10 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSyncExternalStore } from 'react'
 import { createLogger, type Logger } from '@/shared/logger/logger'
+import { err, isErr, type Result } from '@/shared/types/result'
 import { createAppStateSource } from '@/shared/net/appState'
 import { dataOf, type Data } from '../application/data'
-import { forgetBoard, loadIdentity, recallBoard, rememberBoard } from '../application/device'
-import { openHousehold, type Deps, type Engine, type View } from '../application/engine'
+import {
+  eraseBoard,
+  forgetBoard,
+  loadIdentity,
+  recallBoard,
+  rememberBoard,
+} from '../application/device'
+import {
+  openHousehold,
+  type AdminError,
+  type Deps,
+  type Engine,
+  type View,
+} from '../application/engine'
 import { startSyncLoop, platformTimers } from '../application/sync-loop'
 import { viewStore } from '../application/view-store'
 import type { Identity } from '../domain/identity'
@@ -23,6 +36,8 @@ type Session = {
   readonly adopt: (engine: Engine, identity: Identity) => Promise<void>
   /** Stop showing the open board on this device. Does not give up the seat. */
   readonly leave: () => Promise<void>
+  /** An admin deletes the Household from the relay, for everyone, and from this device. */
+  readonly deleteHousehold: () => Promise<Result<void, AdminError>>
 }
 
 const SessionContext = createContext<Session | undefined>(undefined)
@@ -124,9 +139,19 @@ export const SyncProvider = ({
     setEngine(undefined)
   }, [deps])
 
+  const deleteHousehold = useCallback(async (): Promise<Result<void, AdminError>> => {
+    if (!engine) return err('noKey')
+    const deleted = await engine.deleteHousehold()
+    if (isErr(deleted)) return deleted
+    await eraseBoard(deps)
+    setIdentity(await loadIdentity(deps.vault, deps.random))
+    setEngine(undefined)
+    return deleted
+  }, [deps, engine])
+
   const session = useMemo(
-    () => ({ ready, failed, retry, deps, identity, engine, adopt, leave }),
-    [ready, failed, retry, deps, identity, engine, adopt, leave],
+    () => ({ ready, failed, retry, deps, identity, engine, adopt, leave, deleteHousehold }),
+    [ready, failed, retry, deps, identity, engine, adopt, leave, deleteHousehold],
   )
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
 }

@@ -15,7 +15,7 @@ type Limiter = { limit: (options: { key: string }) => Promise<{ success: boolean
 export type Env = { BOARD: Namespace; GATE: Namespace; LIMITER?: Limiter }
 type Clock = () => number
 
-const ROUTE = /^\/v1\/boards\/([^/]+)\/(create|append|rotate|pull)$/
+const ROUTE = /^\/v1\/boards\/([^/]+)\/(create|append|rotate|pull|delete)$/
 /** The largest record is 64 KiB of hex; anything much bigger is not a call. */
 const MAX_BODY = 200_000
 /**

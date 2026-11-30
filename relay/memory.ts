@@ -19,6 +19,10 @@ export const memoryKv = (): Kv => {
             .slice(0, limit) as [string, T][],
         ),
       ),
+    deleteAll: () => {
+      data.clear()
+      return Promise.resolve()
+    },
   }
 }
 

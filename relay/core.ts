@@ -1,10 +1,18 @@
 import { sha256 } from '@noble/hashes/sha2'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils'
+import {
+  applyOp,
+  checkDeletion,
+  opFromHex,
+  type Membership,
+} from '../src/features/sync/domain/membership'
 
 /**
- * The mailbox (ADR 0013): opaque records in the order received, and one check,
- * that the caller knows the board's token. It holds no key and reads no
- * plaintext. One board is one `Kv`; on Cloudflare that is one Durable Object's
+ * The mailbox (ADR 0013): opaque records in the order received, and the check
+ * that the caller knows the board's token. It holds no key and reads no event.
+ * Membership records are signed plaintext; the relay applies them as every
+ * device does, so it knows who the admins are and lets only them rotate the
+ * token or delete the board. One board is one `Kv`; on Cloudflare that is one Durable Object's
  * storage, which also serialises the calls.
  */
 export type Kv = {
@@ -13,6 +21,8 @@ export type Kv = {
   put: (entries: Record<string, unknown>) => Promise<void>
   /** Entries from `start` (inclusive) while they share `prefix`, in key order. */
   list: <T>(options: { prefix: string; start: string; limit: number }) => Promise<Map<string, T>>
+  /** Every entry, gone. */
+  deleteAll: () => Promise<void>
 }
 
 export type Reason =
@@ -62,6 +72,16 @@ const MAX_MEMBERSHIP_PER_MINUTE = 20
 const TOKEN = /^[0-9a-f]{64}$/
 const BOARD = /^[\w-]{8,128}$/
 
+/**
+ * The membership log as every device applies it, kept beside `meta`. Undefined
+ * for a board whose genesis is not a valid one for its name: nobody can rotate
+ * or delete it. Boards made before it was kept have none either (the relay had
+ * not been deployed then).
+ */
+const MEMBERS = 'members'
+/** The token hash a board was deleted with, so a delete whose reply was lost can be sent again. */
+const DELETED = 'deleted'
+
 const key = (seq: number): string => `r:${String(seq).padStart(10, '0')}`
 const hash = (token: string): string => bytesToHex(sha256(utf8ToBytes(token)))
 const fail = (reason: Reason): never => {
@@ -101,7 +121,13 @@ export const createBoard = async (
   if (!isBoard(board) || !isToken(token) || !isPayload(payload)) return fail('bad_request')
   if (await kv.get('meta')) return fail('exists')
   const first = record('membership', 1, 0, payload, now)
+  const genesis = opFromHex(payload)
+  const members =
+    genesis?.body.kind === 'create' && genesis.body.household === board
+      ? applyOp(undefined, genesis)
+      : undefined
   await kv.put({
+    ...(members?.kind === 'ok' ? { [MEMBERS]: members.value } : {}),
     meta: {
       epoch: 1,
       lastSeq: 0,
@@ -139,7 +165,14 @@ export const appendRecord = async (
   }
   const recent = (meta.membershipAt ?? []).filter((t) => t > now - 60_000)
   if (recent.length >= MAX_MEMBERSHIP_PER_MINUTE) return fail('busy')
+  const members = await kv.get<Membership>(MEMBERS)
+  const op = opFromHex(payload)
+  // A removal moves the token in the same step (`rotateBoard`), or the two epochs would part.
+  if (op?.body.kind === 'remove') return fail('bad_request')
+  // Refused ones are kept but not applied, exactly as on every device, so the relay agrees with them.
+  const next = members && op ? applyOp(members, op) : undefined
   await kv.put({
+    ...(next?.kind === 'ok' ? { [MEMBERS]: next.value } : {}),
     meta: {
       ...meta,
       lastSeq: row.seq,
@@ -180,12 +213,18 @@ export const rotateBoard = async (
   // Not the current token, and not any earlier one: taking an old token back would undo a removal.
   const newHash = hash(newToken)
   if (meta.epochs.some((e) => e.tokenHash === newHash)) return fail('same_token')
+  // Every Member holds the token; only an admin's signed removal may move it.
+  const op = opFromHex(payload)
+  const members = await kv.get<Membership>(MEMBERS)
+  const removed = op?.body.kind === 'remove' && members ? applyOp(members, op) : undefined
+  if (removed?.kind !== 'ok') return fail('forbidden')
   const row = record('membership', meta.epoch + 1, meta.lastSeq + 1, payload, now)
   const epochs = [
     ...meta.epochs.map((e) => (e.epoch === meta.epoch ? { ...e, endsAt: row.seq } : e)),
     { epoch: row.epoch, tokenHash: newHash },
   ]
   await kv.put({
+    [MEMBERS]: removed.value,
     meta: { epoch: row.epoch, lastSeq: row.seq, epochs, membershipSeq: row.seq, bytes },
     [key(row.seq)]: row,
   })
@@ -222,6 +261,27 @@ export const pullRecords = async (
     page.push(row)
   }
   return page
+}
+
+/**
+ * The whole board, gone, for an admin deleting the Household. The current token
+ * (an old one belongs to someone already cut off), and an admin's signature on
+ * the membership as it stands (`checkDeletion`). Sent again with the same
+ * token, it answers done: only the token's hash is kept.
+ */
+export const deleteBoard = async (
+  kv: Kv,
+  token: unknown,
+  proof: unknown,
+): Promise<Record<string, never>> => {
+  const tokenHash = isToken(token) ? hash(token) : undefined
+  if (tokenHash && !(await kv.get('meta')) && (await kv.get(DELETED)) === tokenHash) return {}
+  await current(kv, token)
+  const allowed = checkDeletion(await kv.get<Membership>(MEMBERS), proof)
+  if (allowed.kind === 'err') return fail(allowed.error)
+  await kv.deleteAll()
+  await kv.put({ [DELETED]: tokenHash })
+  return {}
 }
 
 const HOUR = 3_600_000

@@ -276,7 +276,8 @@
       "too-many-slots": "That is as many slots as a day column can hold.",
       "last-slot": "A board needs at least one slot.",
       "name-required": "Give the slot a name first.",
-      "writeFailed": "Could not save the slots. Try again."
+      "writeFailed": "Could not save the slots. Try again.",
+      "deleteFailed": "Could not delete the household. Check the connection and try again."
     },
     "appearance": "Appearance",
     "appearance_light": "Light",
@@ -320,7 +321,12 @@
     "recovery": "Recovery link",
     "recoveryBody": "Keep this link in your password manager. On a new or replacement phone, open it or paste it on the join screen and you carry on as yourself. Anyone who has it can use the board as you until an admin removes you.",
     "recoverySave": "Save my recovery link",
-    "recoveryCopied": "Recovery link copied"
+    "recoveryCopied": "Recovery link copied",
+    "delete": "Delete the household",
+    "deleteBody": "Deletes the board, its Meals and plans for every Member, from the relay and from this phone. It cannot be undone.",
+    "deleteAction": "Delete household",
+    "deleteTitle": "Delete the household for everyone?",
+    "deleteDetail": "Every Member loses the board. Nothing can bring it back, not even a recovery link."
   },
   "dayOne": {
     "title": "Nothing on the board yet.",
