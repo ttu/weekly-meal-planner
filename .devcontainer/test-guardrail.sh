@@ -249,6 +249,15 @@ expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=x --jq . >#'
 gh api -X DELETE repos/o/r
 '"
 expect 0 "gh api repos/o/r/pulls/2/comments/1/replies -f body='Fixed #12 too.'"
+# After an escaped blank, # is mid-word: bash runs what follows it.
+expect 2 'gh api repos/o/r/pulls/2/comments/1/replies -f body=x\ #; gh api -X DELETE repos/o/r'
+# A heredoc body expands $(...) inside what looks like single quotes.
+expect 2 "cat <<EOF
+gh api repos/o/r/pulls/2/comments/1/replies -f body='\$(gh api -X DELETE repos/o/r)'
+EOF"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=x --jq . <<EOF
+gh api repos/o/r/pulls/2/comments/1/replies -f body='\$(gh api -X DELETE repos/o/r)'
+EOF"
 # A quote inside the query closing the shell string to add arguments.
 expect 2 'gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: "" -F query=@x ""}) { thread { id } } }"'
 expect 2 "gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: '' -F query=@x ''}) { thread { id } } }'"
