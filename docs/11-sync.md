@@ -114,7 +114,9 @@ as it stands; one signed on older membership is refused as `epoch`, and the
 device pulls and signs again; so does one sent with a token another admin's
 removal has just replaced). The relay keeps only the hash of the token it was
 deleted with, and answers the same delete again as done, so a device whose reply
-was lost, or whose local cleanup failed, finishes on the next try. A delete
+was lost, or whose local cleanup failed, finishes on the next try. The board's
+name stays taken: a `create` there is refused as `exists`, so nobody can put a
+board where the Household was and turn that retry into `forbidden`. A delete
 whose reply was lost is also sent again when a sync finds the board gone, so the
 device finishes it even after it is shut out (until the app restarts: the unanswered delete is
 kept in memory only). Then the device blanks its snapshot, epoch keys

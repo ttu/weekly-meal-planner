@@ -119,7 +119,9 @@ export const createBoard = async (
   now: number,
 ): Promise<Stamp> => {
   if (!isBoard(board) || !isToken(token) || !isPayload(payload)) return fail('bad_request')
-  if (await kv.get('meta')) return fail('exists')
+  // A deleted board stays taken: recreated, it would answer the deleting admin's
+  // retry as forbidden instead of done.
+  if ((await kv.get('meta')) || (await kv.get(DELETED))) return fail('exists')
   const first = record('membership', 1, 0, payload, now)
   const genesis = opFromHex(payload)
   const members =

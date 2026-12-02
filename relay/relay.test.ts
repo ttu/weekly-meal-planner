@@ -257,13 +257,19 @@ describe('relay', () => {
   })
 
   describe('deleting a board', () => {
-    it('removes every record, so nobody reads it again and its name is free', async () => {
+    it('removes every record, so nobody reads it again', async () => {
       await create()
       await append()
       expect((await remove()).status).toBe(200)
       expect(await dir.boards.get(BOARD)?.get('meta')).toBeUndefined()
       refused(await pullReply(), 'forbidden')
-      expect((await create()).status).toBe(200)
+    })
+
+    it('keeps its name taken, so nobody makes a board where the Household was', async () => {
+      await create()
+      expect((await remove()).status).toBe(200)
+      refused(await create(BOARD, STRANGER), 'exists')
+      expect((await remove()).status).toBe(200)
     })
 
     it('takes the current token only: not a stranger, not someone already cut off', async () => {
