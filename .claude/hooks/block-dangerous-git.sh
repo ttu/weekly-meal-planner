@@ -320,7 +320,9 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
   allowed_api_write() {
     local -a argv=()
     local tok
-    while IFS= read -r -d '' tok; do argv+=("$tok"); done < <(printf '%s' "$1" | xargs printf '%s\0' 2>/dev/null)
+    # A newline left in a segment is inside quotes (the splitter broke on the
+    # rest); xargs rejects one there, so read it as a space for the check.
+    while IFS= read -r -d '' tok; do argv+=("$tok"); done < <(printf '%s' "${1//$'\n'/ }" | xargs printf '%s\0' 2>/dev/null)
     local n=${#argv[@]}
     if (( n >= 2 )) && [[ "${argv[n-2]}" == "--jq" || "${argv[n-2]}" == "-q" ]]; then n=$((n - 2)); fi
     [[ "${argv[0]:-}" == "gh" && "${argv[1]:-}" == "api" ]] || return 1
@@ -335,12 +337,37 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
       [[ "${argv[i+1]}" == "-f" || "${argv[i+1]}" == "--raw-field" ]] &&
       [[ "${argv[i+2]}" == body=* ]]
   }
-  while IFS= read -r segment; do
+  # A heredoc body is text to the shell, yet it expands $(...) even inside what
+  # looks like single quotes; the splitter reads it as commands. Refuse outright.
+  GH_API='gh[[:space:]]+api([[:space:]]|$)'
+  if [[ "$COMMAND" == *"<<"* ]] && normalize "$COMMAND" | grep -qEi "$GH_API"; then
+    echo "BLOCKED: '$COMMAND' calls the GitHub API beside a heredoc the guardrail cannot read." >&2
+    echo "Send the reply as one plain call: gh api .../replies -f body='...'." >&2
+    exit 2
+  fi
+  while IFS= read -r -d $'\001' segment; do
     seg_norm=$(normalize "$segment")
-    printf '%s' "$seg_norm" | grep -qEi "$API_WRITE" || continue
+    # Every gh api call is checked, not only visible writes: an expansion can
+    # supply the method or a field (-X "$m"), so the write is never in the text.
+    printf '%s' "$seg_norm" | grep -qEi "$GH_API" || continue
     trimmed=$(printf '%s' "$segment" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
-    if printf '%s' "$trimmed" | grep -qE '[$`]|<\(|>\('; then
+    # What the shell expands: the text outside single quotes. `$` and
+    # backticks inside them are literal, as in a reply quoting `code`.
+    unquoted=$(printf '%s' "$trimmed" | awk 'BEGIN { RS = "\001" } {
+      out = ""; sq = 0; dq = 0
+      for (i = 1; i <= length($0); i++) {
+        c = substr($0, i, 1)
+        if (c == "\\" && !sq) { out = out c substr($0, i + 1, 1); i++; continue }
+        if (c == "\047" && !dq) { sq = !sq; continue }
+        if (c == "\"" && !sq) dq = !dq
+        if (!sq) out = out c
+      }
+      printf "%s", out
+    }')
+    if printf '%s' "$unquoted" | grep -qE '[$`]|<\(|>\('; then
       allowed=0   # built by the shell: what runs cannot be read from the text
+    elif ! printf '%s' "$seg_norm" | grep -qEi "$API_WRITE"; then
+      continue    # a plain read
     elif allowed_api_write "$trimmed"; then
       allowed=1
     elif printf '%s' "$seg_norm" | grep -qEi '^[[:space:]]*gh[[:space:]]+api[[:space:]]+graphql([[:space:]]|$)' &&
@@ -358,16 +385,26 @@ if [[ -z "${MENAMI_DEVCONTAINER:-}" ]]; then
     fi
   done < <(printf '%s' "$COMMAND" | awk 'BEGIN { RS = "\001" } {
     # Split on ; & | and newlines that are outside single and double quotes.
-    out = ""; sq = 0; dq = 0
+    # ws: the next character starts a word (after unescaped blank or operator).
+    out = ""; sq = 0; dq = 0; ws = 1
     for (i = 1; i <= length($0); i++) {
       c = substr($0, i, 1)
-      if (c == "\\" && !sq) { out = out c substr($0, i + 1, 1); i++; continue }
+      if (c == "\\" && !sq) { out = out c substr($0, i + 1, 1); i++; ws = 0; continue }
+      # A # starting a word comments to the end of the line, quotes and all, as
+      # in bash; else a quote after --jq # hides the call on the next line.
+      # Not after an escaped blank: there # is mid-word and bash runs the rest.
+      if (c == "#" && !sq && !dq && ws) {
+        while (i < length($0) && substr($0, i + 1, 1) != "\n") i++
+        continue
+      }
       if (c == "\047" && !dq) sq = !sq
       else if (c == "\"" && !sq) dq = !dq
-      if (!sq && !dq && (c == ";" || c == "&" || c == "|" || c == "\n")) { print out; out = ""; continue }
+      if (!sq && !dq && (c == ";" || c == "&" || c == "|" || c == "\n")) { printf "%s\001", out; out = ""; ws = 1; continue }
+      ws = (!sq && !dq && c ~ /[ \t()<>]/)
       out = out c
     }
-    print out
+    # \001, not a newline, ends a segment: a quoted reply body can span lines.
+    printf "%s\001", out
   }')
   exit 0
 fi

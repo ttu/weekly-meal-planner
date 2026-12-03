@@ -1,0 +1,28 @@
+# Docker Sandboxes environment for this repo. See docs/12-docker-sandbox.md.
+schemaVersion: '1'
+name: weekly-meal-planner
+agent: claude
+# The checkout is mounted read-write at its host path: sandbox edits (node_modules
+# too) change the host files. Accepted risk: the agent can change code the host
+# later runs (.husky, .git/hooks, package.json scripts, node_modules). Review those
+# before running them on the host, or use clone mode:
+# workspace:
+#   path: .
+#   clone: true
+workspace: .
+# The fine-grained PAT (docs/10-dev-container.md, The PAT): this repo only, no
+# settings, secrets or workflows. The proxy adds it to github.com and
+# api.github.com; the sandbox never sees it. Export GH_MENAMI_TOKEN on the host.
+secrets:
+  github:
+    command: printenv GH_MENAMI_TOKEN
+    # Read once at create: a refresh would run in the sbx daemon's environment,
+    # which may not hold the token.
+    snapshot: true
+kits:
+  # Node, pnpm, Chromium, gh, the network allow list, pnpm install, Playwright MCP.
+  - ./.sbx/weekly-meal-planner
+ports:
+  - sandbox: 8081 # pnpm run web
+  - sandbox: 6006 # pnpm run storybook
+  - sandbox: 8787 # wrangler dev, the local relay

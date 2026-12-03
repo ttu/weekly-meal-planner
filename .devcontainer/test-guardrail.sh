@@ -226,6 +226,42 @@ deleteRef(input:{refId:\"y\"}) { clientMutationId } }"'
 expect 2 "gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"x\"}) { thread { id } } }' -f query='mutation { deleteRef(input: {refId: \"y\"}) { clientMutationId } }'"
 expect 2 'gh api repos/o/r/pulls/2/comments/1/replies -f body="$(gh api -X DELETE repos/o/r)"'
 expect 2 'gh api repos/o/r/pulls/2/comments/1/replies -f body=x -X DELETE'
+# A reply body is review prose: code in backticks, `$`, several lines. Literal
+# inside single quotes; anything the shell would expand is still refused.
+expect 0 "gh api repos/o/r/pulls/2/comments/1/replies -f body='Fixed: \`load()\` now costs \$0.'"
+expect 0 "gh api repos/o/r/pulls/2/comments/1/replies -f body='Fixed.
+
+See the test.'"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=\"it's \$(id)\""
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=\\'\$(id)\\'"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body='a'\`id\`"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body='a
+b'
+gh api -X DELETE repos/o/r"
+# A comment's quote is no quote to bash: the next line is a call of its own.
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=x --jq #'
+gh api -X DELETE repos/o/r
+'"
+expect 2 "(gh api repos/o/r/pulls/2/comments/1/replies -f body=x)#'
+gh api -X DELETE repos/o/r
+'"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=x --jq . >#'
+gh api -X DELETE repos/o/r
+'"
+expect 0 "gh api repos/o/r/pulls/2/comments/1/replies -f body='Fixed #12 too.'"
+# After an escaped blank, # is mid-word: bash runs what follows it.
+expect 2 'gh api repos/o/r/pulls/2/comments/1/replies -f body=x\ #; gh api -X DELETE repos/o/r'
+# A method or field the shell supplies: the write is never in the text.
+expect 2 'gh api -X "$(printf DELETE)" repos/o/r'
+expect 2 'M=DELETE; gh api -X $M repos/o/r'
+expect 0 'gh api repos/o/r --jq .name'
+# A heredoc body expands $(...) inside what looks like single quotes.
+expect 2 "cat <<EOF
+gh api repos/o/r/pulls/2/comments/1/replies -f body='\$(gh api -X DELETE repos/o/r)'
+EOF"
+expect 2 "gh api repos/o/r/pulls/2/comments/1/replies -f body=x --jq . <<EOF
+gh api repos/o/r/pulls/2/comments/1/replies -f body='\$(gh api -X DELETE repos/o/r)'
+EOF"
 # A quote inside the query closing the shell string to add arguments.
 expect 2 'gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: "" -F query=@x ""}) { thread { id } } }"'
 expect 2 "gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: '' -F query=@x ''}) { thread { id } } }'"
